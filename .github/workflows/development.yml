@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    if: github.actor == 'Taylen27'
+    if: github.actor == 'brogamery2-byte'
     name: Development build
     strategy:
       matrix:
