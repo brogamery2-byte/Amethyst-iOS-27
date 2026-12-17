@@ -126,6 +126,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_altserver._tcp</string>
+		<string>_remotepairing._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Angel Aura Amethyst uses the local network to find and communicate with AltServer and LAN servers.</string>

@@ -428,6 +428,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     BOOL hasTrollStoreJIT = getEntitlementValue(@"jb.pmap_cs.custom_trust");
     BOOL isLiveContainer = getenv("LC_HOME_PATH") != NULL;
     NSString *jitMethod = getPrefObject(@"general.jit_method");
+    __block NSString *builtinError = nil;
 
     if (isJITEnabled(false)) {
         [ALTServerManager.sharedManager stopDiscovering];
@@ -444,13 +445,23 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     } else if ([jitMethod isEqualToString:@"wait"]) {
         // Wait for Debugger: an external tool attaches on its own, so there is nothing to launch.
     } else if ([jitMethod isEqualToString:@"builtin"]) {
-        // Built-in StikJIT: the helper extension is not wired up yet, so only report why it can't start.
+        // Built-in StikJIT: the helper extension attaches to this process. It reports back only
+        // when it fails or once the script has detached, so success is seen through isJITEnabled().
         NSString *reason = [StikJITCoordinator preflightErrorForMethod:AMEJITMethodBuiltInStikJIT];
         if (reason == nil) {
-            reason = localize(@"jit.builtin.not_available", nil);
+            reason = [StikJITCoordinator helperUnavailableReason];
         }
-        showDialog(localize(@"Error", nil), reason);
-        return;
+        if (reason != nil) {
+            showDialog(localize(@"Error", nil), reason);
+            return;
+        }
+        NSData *scriptData = [NSData dataWithContentsOfFile:[NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"UniversalJIT26.js"]];
+        BOOL forceScript = DeviceHasJITFlags(JIT_FLAG_FORCE_MIRRORED | JIT_FLAG_HAS_TXM);
+        [StikJITCoordinator enableJITWithScript:scriptData forceScript:forceScript completion:^(BOOL success, NSString *message, NSNumber *txmPresent) {
+            if (!success) {
+                builtinError = message.length > 0 ? message : @"The JIT helper failed.";
+            }
+        }];
     } else if (@available(iOS 17.4, *)) {
         NSString *scriptDataString = @"";
         if(DeviceHasJITFlags(JIT_FLAG_FORCE_MIRRORED | JIT_FLAG_HAS_TXM)) {
@@ -477,12 +488,19 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [self presentViewController:alert animated:YES completion:nil];
 
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        while (!isJITEnabled(false)) {
+        while (!isJITEnabled(false) && builtinError == nil) {
             // Perform check for every 200ms
             usleep(1000*200);
         }
         dispatch_async(dispatch_get_main_queue(), ^{
-            [alert dismissViewControllerAnimated:YES completion:handler];
+            if (!isJITEnabled(false) && builtinError != nil) {
+                NSString *message = builtinError;
+                [alert dismissViewControllerAnimated:YES completion:^{
+                    showDialog(localize(@"Error", nil), message);
+                }];
+            } else {
+                [alert dismissViewControllerAnimated:YES completion:handler];
+            }
         });
     });
 }

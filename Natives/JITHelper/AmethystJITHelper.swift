@@ -27,6 +27,7 @@ struct AmethystJITRequest: Codable {
     let targetPID: Int32?
     let pairingData: Data?
     let scriptBase64: String?
+    let forceScript: Bool?
 }
 
 struct AmethystJITResponse: Codable {
@@ -94,7 +95,7 @@ private enum AmethystJITWork {
                     pairingFile: pairingURL,
                     ddiPaths: paths,
                     script: .customBase64(script),
-                    forceScript: false,
+                    forceScript: request.forceScript ?? false,
                     preparationProgress: { NSLog("[AmethystJIT] prepare: %@", String(describing: $0)) },
                     progress: { NSLog("[AmethystJIT] %@", $0) })
                 return AmethystJITResponse(success: true,
