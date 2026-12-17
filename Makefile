@@ -323,6 +323,14 @@ dep_mg:
 	cp $(WORKINGDIR)/mobileglues/libmobileglues.dylib $(WORKINGDIR)/libmobileglues.dylib
 	echo '[Amethyst v$(VERSION)] dep_mg - end'
 
+# Pinned prebuilt StikJIT (https://github.com/StikDebug/StikJIT/releases/tag/2.0.1).
+# Not wired into the default build yet; the helper extension will consume it.
+dep_stikjit:
+	echo '[Amethyst v$(VERSION)] dep_stikjit - start'
+	mkdir -p $(WORKINGDIR)
+	cd $(WORKINGDIR) && curl -fsSL -o StikJIT.xcframework.zip https://github.com/StikDebug/StikJIT/releases/download/2.0.1/StikJIT.xcframework.zip && echo 'c376687326a785f5ed1da8caca08adc709b56919019dd751bca059b92b175d95  StikJIT.xcframework.zip' | shasum -a 256 -c - && rm -rf StikJIT.xcframework && unzip -q StikJIT.xcframework.zip
+	echo '[Amethyst v$(VERSION)] dep_stikjit - end'
+
 assets:
 	echo '[Amethyst v$(VERSION)] assets - start'
 	if [ '$(IOS)' = '0' ] && [ '$(DETECTPLAT)' = 'Darwin' ]; then \
@@ -434,4 +442,4 @@ clean:
 
 		
 
-.PHONY: all clean check native java jre package dsym deploy help
+.PHONY: all clean check native java jre package dsym deploy help dep_stikjit
