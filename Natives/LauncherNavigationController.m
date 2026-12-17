@@ -13,6 +13,7 @@
 #import "PickTextField.h"
 #import "PLPickerView.h"
 #import "PLProfiles.h"
+#import "StikJITCoordinator.h"
 #import "UIKit+AFNetworking.h"
 #import "UIKit+hook.h"
 #import "ios_uikit_bridge.h"
@@ -426,6 +427,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     localVersionList = remoteVersionList = nil;
     BOOL hasTrollStoreJIT = getEntitlementValue(@"jb.pmap_cs.custom_trust");
     BOOL isLiveContainer = getenv("LC_HOME_PATH") != NULL;
+    NSString *jitMethod = getPrefObject(@"general.jit_method");
 
     if (isJITEnabled(false)) {
         [ALTServerManager.sharedManager stopDiscovering];
@@ -438,6 +440,16 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     } else if (getPrefBool(@"debug.debug_skip_wait_jit")) {
         NSLog(@"Debug option skipped waiting for JIT. Java might not work.");
         handler();
+        return;
+    } else if ([jitMethod isEqualToString:@"wait"]) {
+        // Wait for Debugger: an external tool attaches on its own, so there is nothing to launch.
+    } else if ([jitMethod isEqualToString:@"builtin"]) {
+        // Built-in StikJIT: the helper extension is not wired up yet, so only report why it can't start.
+        NSString *reason = [StikJITCoordinator preflightErrorForMethod:AMEJITMethodBuiltInStikJIT];
+        if (reason == nil) {
+            reason = localize(@"jit.builtin.not_available", nil);
+        }
+        showDialog(localize(@"Error", nil), reason);
         return;
     } else if (@available(iOS 17.4, *)) {
         NSString *scriptDataString = @"";
