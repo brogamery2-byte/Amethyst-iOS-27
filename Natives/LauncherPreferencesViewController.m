@@ -101,6 +101,22 @@
                   localize(@"preference.title.appicon-default", nil)
               ]
             },
+            @{@"key": @"jit_method",
+              @"hasDetail": @YES,
+              @"icon": @"bolt",
+              @"type": self.typePickField,
+              @"enableCondition": whenNotInGame,
+              @"pickKeys": @[
+                  @"wait",
+                  @"stikdebug",
+                  @"builtin"
+              ],
+              @"pickList": @[
+                  localize(@"preference.title.jit_method-wait", nil),
+                  localize(@"preference.title.jit_method-stikdebug", nil),
+                  localize(@"preference.title.jit_method-builtin", nil)
+              ]
+            },
             @{@"key": @"hidden_sidebar",
               @"hasDetail": @YES,
               @"icon": @"sidebar.leading",

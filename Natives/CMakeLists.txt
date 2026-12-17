@@ -166,6 +166,7 @@ add_executable(AngelAuraAmethyst
   PLProfiles.m
   SceneDelegate.m
   SceneExternalDelegate.m
+  StikJITCoordinator.m
   SurfaceViewController.m
   SurfaceViewController+ExternalDisplay.m
   SurfaceViewController+LogView.m
@@ -197,6 +198,7 @@ target_link_libraries(AngelAuraAmethyst
   "-framework GameController"
   "-framework IOKit"
   "-framework QuartzCore"
+  "-framework Security"
   "-framework UIKit"
   "-framework UniformTypeIdentifiers"
   "-framework UnzipKit"
