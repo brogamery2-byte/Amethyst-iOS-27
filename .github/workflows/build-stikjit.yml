@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: avrea-macos-latest-8-vcpu
     steps:
       - name: Checkout StikJIT
         uses: actions/checkout@v4
