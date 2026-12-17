@@ -9,17 +9,26 @@ jobs:
   probe:
     runs-on: avrea-macos-latest-8-vcpu
     steps:
-      - name: Find the generator
+      - name: Checkout Madeira (reference only)
+        uses: actions/checkout@v4
+        with:
+          repository: willfaust/Madeira
+          path: madeira
+      - name: Build the helper target verbosely
+        continue-on-error: true
         run: |
-          X=/Applications/Xcode_26.6.app/Contents
-          grep -rl "EXTENSION_POINT_GENERATION" "$X/SharedFrameworks" "$X/PlugIns" "$X/Developer/Platforms/iPhoneOS.platform" 2>/dev/null | head -10 > /tmp/gen.txt || true
-          echo "files:"; cat /tmp/gen.txt
-          for f in $(cat /tmp/gen.txt); do echo "== $f"; strings -a "$f" | grep -n -i -B3 -A8 "EXTENSION_POINT" | head -90; done
-      - name: Compiler flags
+          cd madeira/app
+          xcodebuild -list -project Madeira.xcodeproj | head -40
+          xcodebuild build -project Madeira.xcodeproj -target MadeiraJITHelper -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" -verbose > /tmp/helper-build.log 2>&1 || true
+          tail -30 /tmp/helper-build.log
+      - name: Swift flags used
         run: |
-          swiftc -frontend -help-hidden 2>&1 | grep -i -E "extension-point|extensionpoint|appextension|app-extension|exextension" | head -30 || true
-          ls "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin" | grep -i -E "ext|appex|plugin" | head -20 || true
-      - name: Other places
+          grep -n -i -E "extension-point|extensionpoint|appext|binding" /tmp/helper-build.log | cut -c1-400 | head -40 || true
+          echo ---- swiftc/frontend command
+          grep -m2 -E "swift-frontend|swiftc .*MadeiraJITHelper" /tmp/helper-build.log | cut -c1-2500 || true
+      - name: Result bundle
         run: |
-          X=/Applications/Xcode_26.6.app/Contents
-          find "$X" \( -iname "*extensionpoint*" -o -iname "*appextensionpoint*" -o -iname "*.appexpt" \) 2>/dev/null | head -30 || true
+          A=$(find madeira -name "MadeiraJITHelper.appex" -type d | head -1)
+          echo "appex: $A"
+          ls -R "$A" | head -40
+          plutil -p "$A/Info.plist" || true
