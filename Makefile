@@ -331,6 +331,19 @@ dep_stikjit:
 	cd $(WORKINGDIR) && curl -fsSL -o StikJIT.xcframework.zip https://github.com/StikDebug/StikJIT/releases/download/2.0.1/StikJIT.xcframework.zip && echo 'c376687326a785f5ed1da8caca08adc709b56919019dd751bca059b92b175d95  StikJIT.xcframework.zip' | shasum -a 256 -c - && rm -rf StikJIT.xcframework && unzip -q StikJIT.xcframework.zip
 	echo '[Amethyst v$(VERSION)] dep_stikjit - end'
 
+# Built-in StikJIT helper app extension (needs the Swift toolchain, so macOS only).
+jit_helper: dep_stikjit
+	echo '[Amethyst v$(VERSION)] jit_helper - start'
+	if [ '$(IOS)' = '0' ] && [ '$(DETECTPLAT)' = 'Darwin' ]; then \
+		rm -rf $(WORKINGDIR)/AmethystJITHelper.appex; \
+		mkdir -p $(WORKINGDIR)/AmethystJITHelper.appex; \
+		xcrun --sdk iphoneos swiftc -swift-version 5 -O -parse-as-library -application-extension -module-name AmethystJITHelper -target arm64-apple-ios17.4 -sdk $(SDKPATH) -F $(WORKINGDIR)/StikJIT.xcframework/ios-arm64 -framework StikJIT -Xlinker -rpath -Xlinker @executable_path/../../Frameworks -Xlinker -e -Xlinker _NSExtensionMain $(SOURCEDIR)/Natives/JITHelper/AmethystJITHelper.swift -o $(WORKINGDIR)/AmethystJITHelper.appex/AmethystJITHelper || exit 1; \
+		cp $(SOURCEDIR)/Natives/JITHelper/Info.plist $(WORKINGDIR)/AmethystJITHelper.appex/Info.plist || exit 1; \
+	else \
+		echo 'The Built-in StikJIT helper needs macOS with the Swift toolchain, skipping.'; \
+	fi
+	echo '[Amethyst v$(VERSION)] jit_helper - end'
+
 assets:
 	echo '[Amethyst v$(VERSION)] assets - start'
 	if [ '$(IOS)' = '0' ] && [ '$(DETECTPLAT)' = 'Darwin' ]; then \
@@ -346,7 +359,7 @@ assets:
 	fi
 	echo '[Amethyst v$(VERSION)] assets - end'
 
-payload: native dep_mg java jre assets
+payload: native dep_mg java jre assets jit_helper
 	echo '[Amethyst v$(VERSION)] payload - start'
 	$(call METHOD_DIRCHECK,$(WORKINGDIR)/AngelAuraAmethyst.app/libs)
 	$(call METHOD_DIRCHECK,$(WORKINGDIR)/AngelAuraAmethyst.app/libs_caciocavallo)
@@ -354,6 +367,12 @@ payload: native dep_mg java jre assets
 	cp -R $(SOURCEDIR)/Natives/resources/en.lproj/LaunchScreen.storyboardc $(WORKINGDIR)/AngelAuraAmethyst.app/Base.lproj/ || exit 1
 	cp -R $(SOURCEDIR)/Natives/resources/* $(WORKINGDIR)/AngelAuraAmethyst.app/ || exit 1
 	cp $(WORKINGDIR)/*.dylib $(WORKINGDIR)/AngelAuraAmethyst.app/Frameworks/ || exit 1
+	if [ -d $(WORKINGDIR)/AmethystJITHelper.appex ]; then \
+		mkdir -p $(WORKINGDIR)/AngelAuraAmethyst.app/PlugIns; \
+		rm -rf $(WORKINGDIR)/AngelAuraAmethyst.app/PlugIns/AmethystJITHelper.appex $(WORKINGDIR)/AngelAuraAmethyst.app/Frameworks/StikJIT.framework; \
+		cp -R $(WORKINGDIR)/AmethystJITHelper.appex $(WORKINGDIR)/AngelAuraAmethyst.app/PlugIns/ || exit 1; \
+		cp -R $(WORKINGDIR)/StikJIT.xcframework/ios-arm64/StikJIT.framework $(WORKINGDIR)/AngelAuraAmethyst.app/Frameworks/ || exit 1; \
+	fi
 	cp -R $(SOURCEDIR)/JavaApp/libs/others/* $(WORKINGDIR)/AngelAuraAmethyst.app/libs/ || exit 1
 	cp $(SOURCEDIR)/JavaApp/build/*.jar $(WORKINGDIR)/AngelAuraAmethyst.app/libs/ || exit 1
 	cp -R $(SOURCEDIR)/JavaApp/libs/caciocavallo/* $(WORKINGDIR)/AngelAuraAmethyst.app/libs_caciocavallo || exit 1
@@ -442,4 +461,4 @@ clean:
 
 		
 
-.PHONY: all clean check native java jre package dsym deploy help dep_stikjit
+.PHONY: all clean check native java jre package dsym deploy help dep_stikjit jit_helper
