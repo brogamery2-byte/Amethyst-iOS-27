@@ -1,0 +1,35 @@
+name: Probe ExtensionKit tooling
+
+on:
+  push:
+    branches: [stikjit]
+    paths: ['.github/workflows/probe-extensionkit.yml']
+
+jobs:
+  probe:
+    runs-on: avrea-macos-latest-8-vcpu
+    steps:
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --show-sdk-path
+      - name: Extension point tools
+        run: |
+          xcrun --find extensionpointextractor || true
+          xcrun extensionpointextractor --help 2>&1 | head -60 || true
+          ls "$(xcode-select -p)/usr/bin" | grep -i -E "extension|appex|exten" || true
+      - name: How Xcode generates extension points
+        run: |
+          DEV="$(xcode-select -p)"
+          grep -rl "EX_ENABLE_EXTENSION_POINT_GENERATION" "$DEV/.." --include=*.xcspec 2>/dev/null | head -5 > /tmp/specs.txt || true
+          cat /tmp/specs.txt
+          for f in $(cat /tmp/specs.txt); do echo "== $f"; grep -n -B8 -A25 "EX_ENABLE_EXTENSION_POINT_GENERATION" "$f" | head -150; done
+      - name: ExtensionKit product type
+        run: |
+          DEV="$(xcode-select -p)"
+          grep -rl "extensionkit-extension" "$DEV/.." --include=*.xcspec 2>/dev/null | head -5 > /tmp/specs2.txt || true
+          cat /tmp/specs2.txt
+          for f in $(cat /tmp/specs2.txt); do echo "== $f"; grep -n -B3 -A30 "extensionkit-extension" "$f" | head -120; done
