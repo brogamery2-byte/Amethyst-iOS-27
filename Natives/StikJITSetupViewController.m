@@ -1,6 +1,8 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <arpa/inet.h>
 #import <ifaddrs.h>
+#include <string.h>
+#include <sys/socket.h>
 
 #import "StikJITCoordinator.h"
 #import "StikJITSetupViewController.h"
@@ -12,25 +14,44 @@ typedef NS_ENUM(NSInteger, SJState) {
     SJStateBusy,
 };
 
-// Heuristic: LocalDevVPN gives the device an address in 10.7.0.x. Prepare JIT is the real test.
+// LocalDevVPN routes 10.7.0.1 through its tunnel. Ask the kernel which local address it would
+// use to reach that host, and check whether that address belongs to a tunnel (utun) interface.
+// This is a hint only: another VPN that captures all traffic also passes, and Prepare JIT is the real test.
 static BOOL SJLocalDevVPNDetected(void) {
-    struct ifaddrs *list = NULL;
-    if (getifaddrs(&list) != 0) {
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) {
         return NO;
     }
-    BOOL found = NO;
-    for (struct ifaddrs *entry = list; entry != NULL; entry = entry->ifa_next) {
-        if (entry->ifa_addr == NULL || entry->ifa_addr->sa_family != AF_INET) {
-            continue;
-        }
-        uint32_t address = ntohl(((struct sockaddr_in *)entry->ifa_addr)->sin_addr.s_addr);
-        if ((address & 0xFFFFFF00u) == 0x0A070000u) {
-            found = YES;
-            break;
+
+    struct sockaddr_in peer;
+    memset(&peer, 0, sizeof(peer));
+    peer.sin_len = sizeof(peer);
+    peer.sin_family = AF_INET;
+    peer.sin_port = htons(9);
+    inet_pton(AF_INET, "10.7.0.1", &peer.sin_addr);
+
+    BOOL viaTunnel = NO;
+    struct sockaddr_in local;
+    socklen_t length = sizeof(local);
+    // connect() on a UDP socket only selects a route; it sends nothing.
+    if (connect(fd, (struct sockaddr *)&peer, sizeof(peer)) == 0 &&
+        getsockname(fd, (struct sockaddr *)&local, &length) == 0) {
+        struct ifaddrs *list = NULL;
+        if (getifaddrs(&list) == 0) {
+            for (struct ifaddrs *entry = list; entry != NULL; entry = entry->ifa_next) {
+                if (entry->ifa_addr == NULL || entry->ifa_addr->sa_family != AF_INET) {
+                    continue;
+                }
+                if (((struct sockaddr_in *)entry->ifa_addr)->sin_addr.s_addr == local.sin_addr.s_addr) {
+                    viaTunnel = strncmp(entry->ifa_name, "utun", 4) == 0;
+                    break;
+                }
+            }
+            freeifaddrs(list);
         }
     }
-    freeifaddrs(list);
-    return found;
+    close(fd);
+    return viaTunnel;
 }
 
 @interface StikJITSetupViewController () <UIDocumentPickerDelegate>
@@ -38,6 +59,7 @@ static BOOL SJLocalDevVPNDetected(void) {
 @property(nonatomic, copy) NSString *prepareDetail;
 @property(nonatomic, strong) NSNumber *txmPresent;
 @property(nonatomic) BOOL busy;
+@property(nonatomic, strong) NSNumber *lastVPN;
 @end
 
 @implementation StikJITSetupViewController
@@ -71,7 +93,14 @@ static BOOL SJLocalDevVPNDetected(void) {
     BOOL osOK = [NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){17, 4, 0}];
     BOOL taskAllow = [StikJITCoordinator hasGetTaskAllow];
     BOOL paired = [StikJITCoordinator hasPairingFile];
-    BOOL vpn = SJLocalDevVPNDetected();
+    BOOL vpnDetected = SJLocalDevVPNDetected();
+    // A Prepare JIT result is only valid while the tunnel state is the one it ran under.
+    if (self.lastVPN != nil && self.lastVPN.boolValue != vpnDetected && self.prepareState != SJStateBusy) {
+        self.prepareState = SJStateUnknown;
+        self.prepareDetail = nil;
+    }
+    self.lastVPN = @(vpnDetected);
+    BOOL vpnConfirmed = self.prepareState == SJStateOK;
 
     SJState txmState = SJStateUnknown;
     NSString *txmDetail = @"Run Prepare JIT to find out.";
@@ -94,8 +123,8 @@ static BOOL SJLocalDevVPNDetected(void) {
           @"detail": paired ? @"Imported." : @"Not imported. Use Import pairing file below.",
           @"state": @(paired ? SJStateOK : SJStateFail)},
         @{@"title": @"LocalDevVPN",
-          @"detail": vpn ? @"Detected." : @"Not detected. Open LocalDevVPN and connect.",
-          @"state": @(vpn ? SJStateOK : SJStateFail)},
+          @"detail": vpnDetected ? @"Detected." : (vpnConfirmed ? @"Reachable (confirmed by Prepare JIT)." : @"Not detected. Open LocalDevVPN and connect."),
+          @"state": @((vpnDetected || vpnConfirmed) ? SJStateOK : SJStateFail)},
         @{@"title": @"Device and developer disk image",
           @"detail": self.prepareDetail ?: @"Not checked yet. Run Prepare JIT.",
           @"state": @(self.prepareState)},
