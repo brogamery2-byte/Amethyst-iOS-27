@@ -7,6 +7,34 @@
 
 static PLPreferences* pref;
 
+// Saved preferences only list the runtimes that existed when they were written, and the profile
+// editor's Java picker is built from that list. Add every runtime bundled in the app that is missing.
+static void registerBundledRuntimes(void) {
+    NSString *directory = [NSString stringWithFormat:@"%@/java_runtimes", NSBundle.mainBundle.bundlePath];
+    NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory error:nil];
+    NSMutableDictionary *homes = [getPrefObject(@"java.java_homes") mutableCopy];
+    if (homes == nil) {
+        return;
+    }
+
+    BOOL changed = NO;
+    for (NSString *name in names) {
+        // java-25-openjdk -> 25
+        if (name.length <= 13 || ![name hasPrefix:@"java-"] || ![name hasSuffix:@"-openjdk"]) {
+            continue;
+        }
+        NSString *version = [name substringWithRange:NSMakeRange(5, name.length - 13)];
+        if (version.intValue <= 0 || homes[version] != nil) {
+            continue;
+        }
+        homes[version] = @"internal";
+        changed = YES;
+    }
+    if (changed) {
+        setPrefObject(@"java.java_homes", homes);
+    }
+}
+
 void loadPreferences(BOOL reset) {
     assert(getenv("AME_HOME"));
     if (reset) {
@@ -14,6 +42,7 @@ void loadPreferences(BOOL reset) {
     } else {
         pref = [[PLPreferences alloc] initWithAutomaticMigrator];
     }
+    registerBundledRuntimes();
 }
 
 void toggleIsolatedPref(BOOL forceEnable) {
