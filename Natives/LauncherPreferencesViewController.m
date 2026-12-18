@@ -8,6 +8,7 @@
 #import "LauncherPreferencesViewController.h"
 #import "LauncherPrefContCfgViewController.h"
 #import "LauncherPrefManageJREViewController.h"
+#import "StikJITSetupViewController.h"
 #import "UIKit+hook.h"
 
 #import "config.h"
@@ -116,6 +117,16 @@
                   localize(@"preference.title.jit_method-stikdebug", nil),
                   localize(@"preference.title.jit_method-builtin", nil)
               ]
+            },
+            @{@"key": @"jit_setup",
+              @"icon": @"checkmark.shield",
+              @"type": self.typeButton,
+              @"enableCondition": whenNotInGame,
+              @"action": ^void(){
+                  StikJITSetupViewController *setup = [StikJITSetupViewController new];
+                  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:setup];
+                  [self presentViewController:nav animated:YES completion:nil];
+              }
             },
             @{@"key": @"hidden_sidebar",
               @"hasDetail": @YES,

@@ -167,6 +167,7 @@ add_executable(AngelAuraAmethyst
   SceneDelegate.m
   SceneExternalDelegate.m
   StikJITCoordinator.m
+  StikJITSetupViewController.m
   SurfaceViewController.m
   SurfaceViewController+ExternalDisplay.m
   SurfaceViewController+LogView.m
