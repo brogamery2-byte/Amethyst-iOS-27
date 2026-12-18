@@ -1,9 +1,18 @@
 # Angel Aura Amethyst (iOS)
-[![Development build](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml)
+[![Development build](https://github.com/brogamery2-byte/Amethyst-iOS-27/actions/workflows/development.yml/badge.svg?branch=stikjit)](https://github.com/brogamery2-byte/Amethyst-iOS-27/actions/workflows/development.yml)
 [![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)
 [![Discord](https://img.shields.io/discord/724163890803638273.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/5ptqkyZxEy)
 
 
+
+## About this fork
+This is [brogamery2-byte/Amethyst-iOS-27](https://github.com/brogamery2-byte/Amethyst-iOS-27), a fork of Taylen-chud/Amethyst-iOS, which is itself based on [AngelAuraMC/Amethyst-iOS](https://github.com/AngelAuraMC/Amethyst-iOS). The `stikjit` branch adds:
+* **Built-in StikJIT**: Amethyst enables JIT for itself through a bundled helper extension and [StikJIT](https://github.com/StikDebug/StikJIT), so StikDebug does not need to be running. A setup screen checks every requirement.
+* **JIT method setting** (Settings > General): Wait for debugger, StikDebug, or Built-in StikJIT.
+* **Java 25** now appears in the runtime lists and the profile Java picker.
+* A fixed development build (the MobileGlues source path had moved).
+
+Tested on an iPhone 13 Pro Max (A15) running iOS 27.3. See [Known issues and roadmap](#known-issues-and-roadmap) for what does not work yet.
 
 ## Introduction
 Amethyst is a Minecraft: Java Edition launcher for Android, iOS, and iPadOS, based off of zhuowei's [Boardwalk](https://github.com/zhuowei/Boardwalk) project.
@@ -36,7 +45,7 @@ However, we recommend one of the following devices on **iOS 14.0** and later:
 - iPad Pro (all models, except for 9.7-inch)
 
 Recommended devices provide a smoother and more enjoyable gameplay experience compared to other supported devices.
-- iOS 17.x and iOS 18.x is supported. However, a computer is required. For more information, please check out [the official wiki](https://wiki.angelauramc.dev/wiki/faq/ios/JIT.html#what-are-the-methods-to-enable-jit)
+- Built-in StikJIT needs iOS 17.4 or later, and a pairing file imported once (see [Built-in StikJIT](#built-in-stikjit-this-fork)). Other JIT methods are listed in [the official wiki](https://wiki.angelauramc.dev/wiki/faq/ios/JIT.html#what-are-the-methods-to-enable-jit).
 
 ### Setting up to sideload
 Amethyst can be sideloaded in many ways. Our recommended solution is to install [TrollStore](https://github.com/opa334/TrollStore) if your iOS version supports it. Installing with TrollStore allows you to permanently sign the application, automatically enable JIT, and increase memory limits.
@@ -57,8 +66,10 @@ These builds will be available soon, stay tuned.
 
 #### Nightly builds
 *These builds can contain game-breaking bugs. Use with caution.*
-1. Download an IPA build of Amethyst in the [Actions tab](https://github.com/AngelAuraMC/Amethyst-iOS/actions).
+1. Download an IPA build of Amethyst in the [Actions tab](https://github.com/brogamery2-byte/Amethyst-iOS-27/actions) of this repository.
 2. Open the downloaded IPA in your sideloading app to install.
+
+**Which file to install:** `org.angelauramc.amethyst-ios.ipa` (about 190 MB) includes the Java 8, 17, 21 and 25 runtimes. The `slimmed` IPAs (about 34 MB) leave every Java runtime out, so the game cannot launch unless you import runtimes yourself.
 
 #### Nightly builds (AltStore/SideStore trusted sources)
 These builds will be available soon, stay tuned.
@@ -73,6 +84,20 @@ Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable sp
 
 (*) AltServer running on the local network is required.
 (#) Only the first time.
+
+#### Built-in StikJIT (this fork)
+Needs iOS 17.4 or later and an install signed with `get-task-allow` (for example a development certificate through SideStore or AltStore). It does not work inside LiveContainer. TrollStore already enables JIT automatically.
+1. Settings > General > JIT method: choose **Built-in StikJIT**.
+2. Open **Built-in JIT setup** and import a pairing file. Make one once with a tool such as idevice_pair.
+3. Turn on Developer Mode (Settings > Privacy & Security) and connect LocalDevVPN.
+4. Tap **Prepare JIT**. It mounts the developer disk image and reports whether TXM is present.
+5. Launch a game. Amethyst attaches through its helper and no other app is needed.
+
+## Known issues and roadmap
+* **Minecraft 26.3 and 26.4 do not launch.** These versions use SDL3 instead of GLFW, and this app does not bundle LWJGL's SDL support yet (26.3 fails with `NoClassDefFoundError: org/lwjgl/sdl/SDL`; 26.4 is believed to have the same cause). SDL3 support is planned.
+* **Forge and NeoForge installers** open as a plain Java program and never finish. A reliable install path is planned.
+* **On-device pairing on iOS 27** is not implemented yet. Built-in StikJIT needs a pairing file imported once.
+* **Java 25** is bundled and selectable, but launching with it is untested. A comment in the launcher notes that the `-XX:-UseCompressedClassPointers` flag is broken on Java 25.
 
 ## Contributors
 Amethyst is amazing, and surprisingly stable, and it wouldn't be this way without the commmunity that helped and contribute to the project! Some notable names:
@@ -104,4 +129,6 @@ Amethyst is amazing, and surprisingly stable, and it wouldn't be this way withou
 - [AltKit](https://github.com/rileytestut/AltKit)
 - [UnzipKit](https://github.com/abbeycode/UnzipKit): [BSD-2 License](https://github.com/abbeycode/UnzipKit/blob/master/LICENSE).
 - [DyldDeNeuralyzer](https://github.com/xpn/DyldDeNeuralyzer): bypasses Library Validation for loading external runtime
+- [StikJIT](https://github.com/StikDebug/StikJIT): [MPL-2.0 License](https://github.com/StikDebug/StikJIT/blob/main/LICENSE) by StikDebug: used by Built-in StikJIT to enable JIT.
+- [Madeira](https://github.com/willfaust/Madeira): reference for the helper-extension approach to Built-in StikJIT.
 - Thanks to [MCHeads](https://mc-heads.net) for providing Minecraft avatars.
