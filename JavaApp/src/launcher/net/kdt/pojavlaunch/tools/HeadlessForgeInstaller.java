@@ -1,5 +1,6 @@
 package net.kdt.pojavlaunch.tools;
 
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -138,6 +139,8 @@ public final class HeadlessForgeInstaller {
         runProcessors(profile, mcVersion);
 
         deleteRecursive(dataDir);
+        addProfile(mcDir, versionId);
+        log("Added the launcher profile \"" + profileName(versionId) + "\".");
         log("Finished. " + versionId + " is installed.");
     }
 
@@ -210,10 +213,54 @@ public final class HeadlessForgeInstaller {
                 log("Could not download " + name + ": " + e.getMessage());
             }
         }
+        addProfile(mcDir, versionId);
+        log("Added the launcher profile \"" + profileName(versionId) + "\".");
         log("Finished. " + versionId + " is installed.");
     }
 
     // ------------------------------------------------------------------------------------------
+
+    /**
+     * Adds (or updates) a launcher profile for the installed version and selects it, as the official
+     * installer does. Amethyst only offers versions that have a profile in launcher_profiles.json.
+     */
+    static void addProfile(File mcDir, String versionId) throws IOException {
+        File file = new File(mcDir, "launcher_profiles.json");
+        JsonObject root = null;
+        if (file.isFile()) {
+            try {
+                root = parse(readFile(file));
+            } catch (RuntimeException e) {
+                root = null;
+            }
+        }
+        if (root == null) {
+            root = new JsonObject();
+        }
+        JsonObject profiles = root.has("profiles") && root.get("profiles").isJsonObject()
+                ? root.getAsJsonObject("profiles") : new JsonObject();
+        JsonObject profile = profiles.has(versionId) && profiles.get(versionId).isJsonObject()
+                ? profiles.getAsJsonObject(versionId) : new JsonObject();
+        if (!profile.has("name")) {
+            profile.addProperty("name", profileName(versionId));
+        }
+        profile.addProperty("lastVersionId", versionId);
+        profiles.add(versionId, profile);
+        root.add("profiles", profiles);
+        root.addProperty("selectedProfile", versionId);
+        writeFile(file, new GsonBuilder().setPrettyPrinting().create().toJson(root).getBytes(StandardCharsets.UTF_8));
+    }
+
+    static String profileName(String versionId) {
+        if (versionId.startsWith("neoforge-")) {
+            return "NeoForge " + versionId.substring("neoforge-".length());
+        }
+        int forge = versionId.indexOf("-forge-");
+        if (forge > 0) {
+            return "Forge " + versionId.substring(0, forge) + "-" + versionId.substring(forge + "-forge-".length());
+        }
+        return versionId;
+    }
 
     private List<JsonObject> libraries(JsonObject root) {
         List<JsonObject> list = new ArrayList<JsonObject>();
