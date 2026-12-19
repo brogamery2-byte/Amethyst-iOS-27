@@ -359,6 +359,27 @@ dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
     }
 }
 
+// Java release that a Minecraft version runs on. 0 when the version string is not recognised.
+static int AMEJavaVersionForMinecraft(NSString *version) {
+    NSArray<NSString *> *parts = [version componentsSeparatedByString:@"."];
+    int first = parts.count > 0 ? parts[0].intValue : 0;
+    int second = parts.count > 1 ? parts[1].intValue : 0;
+    int third = parts.count > 2 ? parts[2].intValue : 0;
+    if (first >= 26) {
+        return 25; // year-based versions (26.x)
+    }
+    if (first != 1) {
+        return 0;
+    }
+    if (second > 20 || (second == 20 && third >= 5)) {
+        return 21;
+    }
+    if (second >= 17) {
+        return 17; // 1.17 asks for Java 16, which Java 17 also runs
+    }
+    return 8;
+}
+
 @synthesize requiredJavaVersion = _requiredJavaVersion;
 - (int)requiredJavaVersion {
     if (_requiredJavaVersion) {
@@ -412,7 +433,28 @@ dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
     uint16_t majorVer = OSSwapConstInt16(version[1]);
     NSLog(@"[ModInstaller] Main class version: %u.%u", majorVer, minorVer);
 
-    return _requiredJavaVersion = MAX(2, majorVer - 44);
+    int required = MAX(2, majorVer - 44);
+
+    // Forge and NeoForge installers: the main class is compiled for Java 8 so that it can print a
+    // "needs a newer Java" message, but the tools that patch the game need the Java that the target
+    // Minecraft version runs on. The built-in installer runs them in this JVM.
+    NSError *profileError;
+    NSData *profileData = [archive extractDataFromFile:@"install_profile.json" error:&profileError];
+    if (profileData != nil) {
+        id profile = [NSJSONSerialization JSONObjectWithData:profileData options:0 error:nil];
+        NSString *minecraft = nil;
+        if ([profile isKindOfClass:NSDictionary.class]) {
+            minecraft = profile[@"minecraft"];
+            if (![minecraft isKindOfClass:NSString.class] && [profile[@"install"] isKindOfClass:NSDictionary.class]) {
+                minecraft = profile[@"install"][@"minecraft"];
+            }
+        }
+        int forMinecraft = [minecraft isKindOfClass:NSString.class] ? AMEJavaVersionForMinecraft(minecraft) : 0;
+        NSLog(@"[ModInstaller] Installer for Minecraft %@ needs Java %d", minecraft, forMinecraft);
+        required = MAX(required, forMinecraft);
+    }
+
+    return _requiredJavaVersion = required;
 }
 
 - (void)showErrorMessage:(NSString *)message {
