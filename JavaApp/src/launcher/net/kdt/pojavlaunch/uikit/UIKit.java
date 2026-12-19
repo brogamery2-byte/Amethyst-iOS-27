@@ -4,6 +4,8 @@ import java.io.*;
 import java.lang.reflect.*;
 import java.util.jar.*;
 import net.kdt.pojavlaunch.*;
+import net.kdt.pojavlaunch.tools.ForgeInstallerWindow;
+import net.kdt.pojavlaunch.tools.HeadlessForgeInstaller;
 import org.lwjgl.glfw.*;
 
 public class UIKit {
@@ -28,6 +30,16 @@ public class UIKit {
 
     public static void callback_JavaGUIViewController_launchJarFile(final String filepath, String[] args) throws Throwable {
         // Launch the JAR file
+        // Forge and NeoForge installers start child java processes, which iOS does not allow, so the
+        // official GUI never finishes. Use the built-in installer instead (set -Dpojav.installer.gui=true
+        // to get the original installer GUI back).
+        File installerFile = new File(filepath);
+        if (System.getProperty("pojav.installer.gui") == null && args.length == 0
+                && HeadlessForgeInstaller.isInstaller(installerFile)) {
+            ForgeInstallerWindow.show(installerFile, new File(Tools.DIR_GAME_NEW));
+            return;
+        }
+
         String mainClassName = null;
 
         JarFile jarfile = new JarFile(filepath);
