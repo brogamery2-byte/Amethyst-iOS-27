@@ -809,6 +809,14 @@ public class GLFW
         return GLFW_PLATFORM_X11;
     }
 
+    /**
+     * GLFW 3.4: whether the given platform is available. The platform that glfwGetPlatform reports
+     * is the only one, which also keeps newer Minecraft versions from asking for Wayland.
+     */
+    public static boolean glfwPlatformSupported(int platform) {
+        return platform == glfwGetPlatform();
+    }
+
     @NativeType("GLFWwindow *")
     public static long glfwGetCurrentContext() {
         long __functionAddress = Functions.GetCurrentContext;
