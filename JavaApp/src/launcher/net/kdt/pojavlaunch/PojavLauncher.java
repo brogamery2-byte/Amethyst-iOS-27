@@ -86,7 +86,9 @@ public class PojavLauncher {
         if (System.getProperty("pojav.internal.keepFmlEarlyWindow") == null
                 && version.mainClass != null && version.mainClass.contains("bootstraplauncher")) {
             try {
-                FmlEarlyWindow.disable(new File(Tools.DIR_GAME_NEW, "config/fml.toml"));
+                // DIR_GAME_PROFILE is the game folder (instances/<name>), where FML reads config/. DIR_GAME_NEW is the shared
+                // minecraft folder that holds versions/ and libraries/.
+                FmlEarlyWindow.disable(new File(Tools.DIR_GAME_PROFILE, "config/fml.toml"));
             } catch (Throwable t) {
                 t.printStackTrace();
             }
