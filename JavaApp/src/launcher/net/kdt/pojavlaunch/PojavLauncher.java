@@ -12,6 +12,7 @@ import org.lwjgl.glfw.GLFW;
 import net.kdt.pojavlaunch.uikit.*;
 import net.kdt.pojavlaunch.utils.*;
 import net.kdt.pojavlaunch.value.*;
+import net.kdt.pojavlaunch.tools.FmlEarlyWindow;
 
 public class PojavLauncher {
     private static float currProgress, maxProgress;
@@ -78,6 +79,18 @@ public class PojavLauncher {
         MinecraftAccount account = MinecraftAccount.load(args[0]);
         JMinecraftVersionList.Version version = Tools.getVersionInfo(args[1]);
         System.out.println("Launching Minecraft " + version.id);
+
+        // Forge (1.17+) and NeoForge open an early loading window with their own GL context before
+        // Minecraft starts, which crashes in Amethyst's GL layer. Turn it off in config/fml.toml, as
+        // other launchers do. Set -Dpojav.internal.keepFmlEarlyWindow=true to keep it.
+        if (System.getProperty("pojav.internal.keepFmlEarlyWindow") == null
+                && version.mainClass != null && version.mainClass.contains("bootstraplauncher")) {
+            try {
+                FmlEarlyWindow.disable(new File(Tools.DIR_GAME_NEW, "config/fml.toml"));
+            } catch (Throwable t) {
+                t.printStackTrace();
+            }
+        }
         String configPath;
         if (version.logging != null) {
             if (version.logging.client.file.id.equals("client-1.12.xml")) {
