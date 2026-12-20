@@ -5,6 +5,7 @@
 static PLProfiles* current;
 
 @interface PLProfiles()
+- (BOOL)normalizeProfileKeys;
 @end
 
 @implementation PLProfiles
@@ -67,9 +68,39 @@ static PLProfiles* current;
     if (self.profileDict[@"NSErrorObject"]) {
         self.profileDict = PLProfiles.defaultProfiles;
         [self save];
+    } else if ([self normalizeProfileKeys]) {
+        [self save];
     }
 
     return self;
+}
+
+// The version picker shows a profile's name and then looks the profile up by that text, so a
+// profile whose key differs from its name cannot be launched. Re-key those profiles by name.
+- (BOOL)normalizeProfileKeys {
+    NSMutableDictionary *profiles = self.profileDict[@"profiles"];
+    if (![profiles isKindOfClass:NSMutableDictionary.class]) {
+        return NO;
+    }
+
+    BOOL changed = NO;
+    for (NSString *key in profiles.allKeys) {
+        NSMutableDictionary *profile = profiles[key];
+        NSString *name = [profile isKindOfClass:NSDictionary.class] ? profile[@"name"] : nil;
+        if (![name isKindOfClass:NSString.class] || name.length == 0 || [name isEqualToString:key]) {
+            continue;
+        }
+        if (profiles[name] != nil) {
+            continue; // renaming would overwrite another profile
+        }
+        profiles[name] = profile;
+        [profiles removeObjectForKey:key];
+        if ([self.profileDict[@"selectedProfile"] isEqual:key]) {
+            self.profileDict[@"selectedProfile"] = name;
+        }
+        changed = YES;
+    }
+    return changed;
 }
 
 - (id)profiles {

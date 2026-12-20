@@ -296,6 +296,11 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [self setInteractionEnabled:NO forDownloading:YES];
 
     NSString *versionId = PLProfiles.current.profiles[self.versionTextField.text][@"lastVersionId"];
+    if (versionId.length == 0) {
+        [self setInteractionEnabled:YES forDownloading:YES];
+        showDialog(localize(@"Error", nil), @"This profile has no game version. Edit the profile and choose a version.");
+        return;
+    }
     NSDictionary *object = [remoteVersionList filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"(id == %@)", versionId]].firstObject;
     if (!object) {
         object = @{

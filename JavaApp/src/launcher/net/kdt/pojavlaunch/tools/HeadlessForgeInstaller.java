@@ -239,15 +239,19 @@ public final class HeadlessForgeInstaller {
         }
         JsonObject profiles = root.has("profiles") && root.get("profiles").isJsonObject()
                 ? root.getAsJsonObject("profiles") : new JsonObject();
-        JsonObject profile = profiles.has(versionId) && profiles.get(versionId).isJsonObject()
-                ? profiles.getAsJsonObject(versionId) : new JsonObject();
-        if (!profile.has("name")) {
-            profile.addProperty("name", profileName(versionId));
+        // Amethyst finds a profile by the name that the version picker shows, so the key must be the
+        // name. Earlier builds keyed it by version id; drop that entry.
+        String name = profileName(versionId);
+        if (!name.equals(versionId)) {
+            profiles.remove(versionId);
         }
+        JsonObject profile = profiles.has(name) && profiles.get(name).isJsonObject()
+                ? profiles.getAsJsonObject(name) : new JsonObject();
+        profile.addProperty("name", name);
         profile.addProperty("lastVersionId", versionId);
-        profiles.add(versionId, profile);
+        profiles.add(name, profile);
         root.add("profiles", profiles);
-        root.addProperty("selectedProfile", versionId);
+        root.addProperty("selectedProfile", name);
         writeFile(file, new GsonBuilder().setPrettyPrinting().create().toJson(root).getBytes(StandardCharsets.UTF_8));
     }
 
